@@ -1,0 +1,92 @@
+# lazydocker-web Container Orchestration
+# https://taskfile.dev
+#
+# Usage:
+#   task --list          # List all available tasks
+#   task up              # Start lazydocker-web and the socket proxy
+#   task down            # Stop and remove all services
+#   task logs            # Follow logs (task logs -- lazydocker-web)
+#   task update          # Pull latest images and recreate services
+
+version: '3'
+
+silent: true
+
+vars:
+  CONTAINER_BIN: docker
+  CONTAINER_COMPOSE_BIN: '{{.CONTAINER_BIN}} compose'
+  COMPOSE_FILE: ./compose.yaml
+  HOST_PORT: '{{.HOST_PORT | default "3333"}}'
+  URL: 'http://localhost:{{.HOST_PORT}}'
+
+tasks:
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list-all
+
+  message:
+    desc: Show connection info
+    cmds:
+      - |
+        printf '\n  lazydocker-web ready at: \033[1;36m%s\033[0m\n\n' "{{.URL}}"
+
+  up:
+    desc: Start all services in the background
+    aliases:
+      - start
+      - run
+    cmds:
+      - "{{.CONTAINER_COMPOSE_BIN}} -f {{.COMPOSE_FILE}} up -d --force-recreate --remove-orphans"
+      - task: message
+
+  down:
+    desc: Stop and remove all services
+    aliases:
+      - stop
+    cmds:
+      - "{{.CONTAINER_COMPOSE_BIN}} -f {{.COMPOSE_FILE}} down --remove-orphans"
+
+  restart:
+    desc: Restart all services
+    cmds:
+      - task: down
+      - task: up
+
+  pull:
+    desc: Pull latest images
+    cmds:
+      - "{{.CONTAINER_COMPOSE_BIN}} -f {{.COMPOSE_FILE}} pull"
+
+  update:
+    desc: Pull latest images and recreate services
+    cmds:
+      - task: pull
+      - task: up
+
+  ps:
+    desc: Show service status
+    aliases:
+      - status
+    cmds:
+      - "{{.CONTAINER_COMPOSE_BIN}} -f {{.COMPOSE_FILE}} ps"
+
+  logs:
+    desc: Follow service logs (task logs -- <service>)
+    cmds:
+      - "{{.CONTAINER_COMPOSE_BIN}} -f {{.COMPOSE_FILE}} logs -f {{.CLI_ARGS}}"
+
+  config:
+    desc: Validate and print the resolved compose config
+    cmds:
+      - "{{.CONTAINER_COMPOSE_BIN}} -f {{.COMPOSE_FILE}} config"
+
+  open:
+    desc: Open lazydocker-web in the browser
+    cmds:
+      - open {{.URL}}
+
+  clean:
+    desc: Stop services and remove containers, volumes, and pulled images
+    cmds:
+      - "{{.CONTAINER_COMPOSE_BIN}} -f {{.COMPOSE_FILE}} down --remove-orphans --volumes --rmi all 2>/dev/null || true"
